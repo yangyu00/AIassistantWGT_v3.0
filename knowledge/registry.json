@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "tables": [
+    {
+      "name": "articles",
+      "file": "articles.xlsx",
+      "sheet": "Sheet1",
+      "read_by": "header",
+      "columns": ["图片地址", "关键字", "跳转地址", "标题"]
+    },
+    {
+      "name": "class7_rules",
+      "file": "class7.xlsx",
+      "sheet": "Sheet1",
+      "read_by": "header",
+      "columns": ["ID", "话术", "停止词"]
+    },
+    {
+      "name": "class1_rules",
+      "file": "class1.xlsx",
+      "sheet": "Sheet1",
+      "read_by": "header",
+      "columns": ["ID", "话术", "停止词"]
+    },
+    {
+      "name": "names",
+      "file": "class1or4.xlsx",
+      "sheet": "Sheet1",
+      "read_by": "header",
+      "columns": ["ID", "NAME"]
+    }
+  ]
+}

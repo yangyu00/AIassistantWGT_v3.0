@@ -1,0 +1,32 @@
+# python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
+# Python 3.12（与 Dockerfile 基础镜像一致；锁定的 fastapi / starlette / uvicorn / RapidFuzz 要求 >=3.11）；仅支持 Linux / Unix 部署路径（容器镜像固化 TZ=Asia/Shanghai）
+# 请在干净 venv / 镜像内安装：宿主机预装的 opentelemetry-sdk 等包可能与 constraints.txt 的锁定版本冲突
+# 顶层依赖均有 < 上界；具体版本由同一目录的 constraints.txt 锁定（pip 自动加载）
+# 语义召回为必需能力，sentence-transformers / torch 随本文件一并安装；
+# 只用 CPU 版：torch 锁为 2.16.0+cpu，需从官方 CPU 索引取（Dockerfile 已带
+# --extra-index-url https://download.pytorch.org/whl/cpu；非容器环境自行加同一参数）。
+# 模型目录不随仓库分发，由部署侧提供并经 run.sh 只读挂载，见 how_to_run.txt。
+
+-c constraints.txt
+
+# --- 在线侧必需 ---
+fastapi>=0.100,<1
+uvicorn>=0.23,<1
+pydantic>=2,<3
+loguru>=0.7,<1
+
+# --- 写入侧（python -m knowledge）必需 ---
+openpyxl>=3.1,<4
+
+# --- 匹配器：规则/模糊召回所需 ---
+jieba>=0.42,<1
+rapidfuzz>=3.0,<4
+
+# --- 语义向量匹配（必需；缺失时自动降级为非语义召回并告警，视为部署不完整）---
+# 模型目录默认 matchers/models/paraphrase-multilingual-MiniLM-L12-v2/
+# 版本由 constraints.txt 锁定（torch 为 2.16.0+cpu，不含 CUDA 传递链）：
+sentence-transformers>=2.2,<4
+torch>=2.0,<3
+
+# --- 冒烟脚本（tests/，非服务运行依赖）---
+requests>=2.28,<3

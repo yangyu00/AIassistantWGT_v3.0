@@ -1,0 +1,19 @@
+.idea/
+.vscode/
+__pycache__/
+*.py[cod]
+.venv/
+
+# 语义模型目录（相对 matchers/ 包目录锚定，体积大，部署时单独挂载/下载）
+matchers/models/
+
+# 运行时产物：各包 runtime/ 与在线进程日志
+*/runtime/*
+!*/runtime/.gitkeep
+log/*
+!log/.gitkeep
+
+# 根 .env 不含凭据，随仓库提交
+!.env
+
+docker_image/

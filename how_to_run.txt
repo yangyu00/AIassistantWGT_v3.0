@@ -1,0 +1,102 @@
+AIassistantWGT v3.0 · run.sh 运行速查
+========================================================================
+
+0. 文档口径与唯一事实源
+   本文只讲 run.sh 怎么跑：模式、环境变量、端口/挂载口径、容器命名与日志、
+   清理、启动后自检与运行参数验证。配置键的完整说明见项目 .env.example 与 README.md。
+   镜像内容、归档哈希与校验清单一律不在本文展开。
+
+1. 前置条件
+   - docker 可用，且镜像已 load（docker load -i aiassistantwgt-v3-selfcontained.tar）
+     或已 build（docker build -t docker.io/library/aiassistantwgt-v3:latest .）。
+   - run.sh 与项目根目录在一起：PROJECT_ROOT 默认为 run.sh 所在目录，可覆盖；
+     根目录下应有 requirements.txt、.env、knowledge/xlsx、matchers/models 等。
+   - 端口映射取 -p <PORT>:<PORT>，宿主该端口需空闲。
+   - 语义模型目录由部署侧放到宿主机 matchers/models/ 下（不随镜像分发）。
+
+2. 准备配置
+   - 唯一生效配置是项目根 .env（19 键，模板 .env.example）；不进镜像，随项目
+     目录挂到 /app/.env。改配置后重跑 ./run.sh 生效。
+   - 端口解析「命令行 > .env > 默认」：./run.sh --port N > .env 的 WGT_PORT > 7878。
+     命令行覆盖时 run.sh 生成 .env.port-override 并只读挂到 /app/.env，
+     使 -p 映射与容器内 uvicorn 监听取到同一个解析值（应用只认 .env 文件，
+     不读系统环境变量，所以不能用 -e WGT_PORT 代替）。
+   - 运行时环境变量清单（均为 run.sh 的变量，不是 .env 键）：
+     IMAGE（默认 docker.io/library/aiassistantwgt-v3:latest）、CONTAINER_NAME（默认 wgt3）、
+     PROJECT_ROOT、DETACH（默认 1）、STARTUP_CHECK_SECONDS（默认 30）、
+     SECCOMP_OPT（默认 unconfined；0 关闭；其它值为自定义 profile）、
+     TZ（默认 Asia/Shanghai，以 -e TZ 注入）、LOG_MAX_LINES（默认 2000）。
+   - 镜像 config 内固定 User=0:0，运行时由 --user "$(id -u):$(id -g)" 覆盖为
+     当前终端用户；凭据/配置类键只由挂载的 .env 提供，不写进容器环境。
+
+3. 用 run.sh 启动（全部模式）
+   ./run.sh                             # serve：常驻在线服务，DETACH=1 后台、不加 --rm
+   DETACH=0 ./run.sh                    # serve 前台：--rm -i [-t]
+   ./run.sh selfcheck                   # 一次性 python tests/selfcheck.py（前台、--rm）
+   ./run.sh ro -- python -m knowledge --check
+   ./run.sh ro -- python -m req_log --check
+   ./run.sh ro -- python tests/selfcheck.py
+   ./run.sh interactive                 # 前台交互运行镜像 Cmd（DETACH=0，--rm -i [-t]）
+   ./run.sh --port 9100                # 端口覆盖，生成 .env.port-override
+   ./run.sh -h | --help                # 完整用法
+   - 一次性/交互模式未显式设 DETACH 时自动保持前台（加 --rm），不带 -p 端口映射，
+     并置 WGT_READONLY_TASK=1 让入口跳过知识库检查/重灌，可与常驻容器并存。
+   - 与范本项目的模式差异（仅运行模式）：本仓库没有调度/清理/重建镜像的模式，
+     run.sh 不构建、不导入镜像；一次性任务用包体自带白名单映射为 ro 模式透传；
+     另加 selfcheck 与 interactive 两个前台模式；没有独立测试目录调度模式。
+
+4. 容器命名 / 日志 / 清理
+   - CONTAINER_NAME 默认 wgt3，可覆盖；后台常驻模式带 --name。
+   - prepare_name：容器 running 直接拒绝启动；exited 先归档日志再 docker rm。
+   - archive_logs 把 docker logs --timestamps 追加到挂载卷内
+     ${PROJECT_ROOT}/log/run.log，trim_run_log 按 LOG_MAX_LINES 限长；
+     容器删掉日志与运行时产物仍在宿主项目目录里。
+   - 后台模式带 --restart unless-stopped 与 --log-opt max-size=10m、
+     --log-opt max-file=3（容器日志轮转，与 run.log 归档互不替代）。
+
+5. 端口口径
+   - -p "${PORT}:${PORT}" 只出现在 serve 模式；一次性/交互模式无 -p。
+   - EXPOSE 7878 只是镜像元数据；实际监听由 .env 的 WGT_PORT 决定，
+     HEALTHCHECK 也用 app_config.resolve_port() 动态解析同一端口，探 GET /health。
+   - 端口覆盖时 -p、容器内 .env（覆盖卷）与 HEALTHCHECK 三者同值。
+
+6. 进程结构与启动后自检
+   - 容器内 Cmd 为 /opt/yb/runtimes/python/3.12/bin/python3.12 main.py，
+     WorkingDir=/app，单进程 uvicorn 常驻；/app 由宿主机整个项目目录挂载覆盖。
+   - 后台启动后 STARTUP_CHECK_SECONDS（默认 30）秒退自检：读
+     docker inspect -f '{{.State.Running}}' 与 '{{.RestartCount}}'，
+     RestartCount>0 打印崩溃循环告警并提示查日志；未处于 Running 判自检失败。
+   - 优雅停止用 docker stop --time（容器关闭链有界），不用 docker rm -f。
+
+7. 运行参数速查与绕过 run.sh 的等价命令
+   实际拼出并回显的值（以当前终端 uid/gid、默认时区为例）：
+     --user "$(id -u):$(id -g)"（非 root，与当前终端一致）
+     --security-opt seccomp=unconfined（SECCOMP_OPT=0 时不拼；自定义值则替换）
+     -v "${PROJECT_ROOT}:/app"（整个项目）
+     -p "${PORT}:${PORT}"（仅 serve）
+     -e TZ=Asia/Shanghai、--pull=never
+   绕过 run.sh 的最小等价命令（参数须带齐，不要漏 --user / -v / -e TZ）：
+     docker run --pull=never --user "$(id -u):$(id -g)" -e TZ=Asia/Shanghai \
+       --security-opt seccomp=unconfined \
+       -v "${PROJECT_ROOT}:/app" -p 7878:7878 \
+       --name wgt3 -d --restart unless-stopped \
+       --log-opt max-size=10m --log-opt max-file=3 \
+       docker.io/library/aiassistantwgt-v3:latest
+   端口覆盖时再补 -v "${PROJECT_ROOT}/.env.port-override:/app/.env:ro"，
+   并把 -p 换成同一 PORT。
+
+8. 常见问题 Q&A
+   - 怎么确认非 root：容器内执行 id（scratch 型 rootfs 无 shell，可看
+     docker inspect -f '{{.Config.User}}' 与进程 /proc/1/status 的 Uid 行，
+     或在 /app 下新建文件后看宿主侧属主是否等于当前终端 uid/gid）。
+   - seccomp 生效值：看 run.sh 启动回显的「seccomp :」行；或
+     docker inspect -f '{{json .HostConfig.SecurityOpt}}' wgt3。
+   - 挂载生效：docker inspect -f '{{json .Mounts}}' wgt3 里应有
+     ${PROJECT_ROOT} -> /app；改宿主机代码/脚本后容器内 /app 同步变化，无需重建镜像。
+   - 日志落盘：ls -l log/run.log、tail -n 50 log/run.log；
+     行数上限由 LOG_MAX_LINES 控制，容器日志用 docker logs --timestamps wgt3 查看。
+   - 端口核对：echo ${PORT}（或在 .env 看 WGT_PORT），
+     docker inspect -f '{{json .HostConfig.PortBindings}}' wgt3 与
+     curl -i http://127.0.0.1:${PORT}/health 三者一致。
+   - 镜像名解析：IMAGE 默认就是规范化名 docker.io/library/aiassistantwgt-v3:latest，
+     本地已 load 的引用可直接命中，不需要回外网 registry。

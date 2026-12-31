@@ -1,0 +1,5 @@
+# 可选的单测 runner 依赖：只在本地 / 外部流水线使用，不进镜像
+# （Dockerfile 只 COPY requirements.txt 与 constraints.txt）。
+# 不装 pytest 也可由 `python tests/selfcheck.py` 反射收集运行单测；
+# 本文件不改变 requirements.txt / constraints.txt 的锁集合，也不新增 .env 键。
+pytest>=8,<9

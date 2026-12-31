@@ -1,0 +1,64 @@
+# 版本锁：Python 3.12 下由 `pip install --dry-run --ignore-installed --report ... -r requirements.txt`
+# 实测解析结果生成：原 10 个顶层依赖 + 59 个传递依赖共 69 项，切换 CPU-only torch 后
+# 剔除 19 个 CUDA 专属锁（cuda-* / nvidia-* / triton），余 50 项。
+# requirements.txt 通过 -c 自动加载本文件；请在干净 venv / 镜像内安装。
+# 语义召回必需且只用 CPU：torch 固定 2.16.0+cpu（本地版本标签 +cpu），由
+# Dockerfile 的 --extra-index-url https://download.pytorch.org/whl/cpu 提供；
+# 模型目录仍由部署侧挂载（.gitignore / .dockerignore 排除），不进镜像。
+# 注意：fastapi 0.169.1 要求 opentelemetry-api>=1.44.0，若宿主机预装了
+# opentelemetry-sdk 1.43.0（它要求 api==1.43.0），pip 会报告环境既有包的冲突；
+# python:3.12-slim 基础镜像不含 sdk，镜像构建不会复现该冲突。
+# CPU 索引在本次校验环境不可达，+cpu 版本与 CUDA 链剔除后的锁集合未做在线 dry-run 复核；
+# 在可访问 download.pytorch.org 的机器上执行
+# `pip install --dry-run --ignore-installed --report ... --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt`
+# 可复核实际解析结果。
+annotated-doc==0.0.7
+annotated-types==0.9.0
+anyio==4.16.0
+certifi==2026.11.20
+charset-normalizer==3.5.3
+click==8.5.1
+cloudpickle==3.1.3
+et_xmlfile==2.0.0
+fastapi==0.169.1
+filelock==4.7.0
+fsspec==2026.9.0
+h11==0.16.0
+hf-xet==1.8.2
+huggingface_hub==0.36.2
+idna==3.22
+jieba==0.42.1
+Jinja2==3.1.6
+joblib==1.6.0
+loguru==0.8.0
+MarkupSafe==3.0.4
+mpmath==1.3.0
+narwhals==2.31.0
+networkx==3.7
+numpy==2.6.0
+openpyxl==3.1.5
+opentelemetry-api==1.46.2
+packaging==26.4
+pillow==13.0.0
+pydantic==2.14.4
+pydantic_core==2.50.5
+PyYAML==6.0.5
+RapidFuzz==3.14.7
+regex==2026.12.31
+requests==2.34.2
+safetensors==0.8.0
+scikit-learn==1.10.0
+scipy==1.18.1
+sentence-transformers==3.4.1
+setuptools==84.2.1
+starlette==1.11.2
+sympy==1.14.0
+threadpoolctl==3.8.0
+tokenizers==0.22.2
+torch==2.16.0+cpu
+tqdm==4.70.2
+transformers==4.57.6
+typing_extensions==4.16.0
+typing-inspection==0.4.5
+urllib3==2.8.1
+uvicorn==0.58.0
